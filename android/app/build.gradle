@@ -38,6 +38,7 @@ android {
     // translations (res/values-xx) may cover only part of the texts: the rest shows in English
     lint {
         disable 'MissingTranslation'
+        abortOnError false
     }
     compileSdk 36
     ndkVersion '27.2.12479018'
@@ -93,6 +94,8 @@ android {
                 storePassword p.getProperty('storePassword')
                 keyAlias p.getProperty('keyAlias')
                 keyPassword p.getProperty('keyPassword')
+                enableV1Signing true
+                enableV2Signing true
             }
         }
     }

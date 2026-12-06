@@ -1430,6 +1430,33 @@ final class OptionsMenu extends Dialog {
             submenu(R.string.opt_capture, R.string.opt_capture_hint, "", () -> Native.setOption("capture", 1));
     }
 
+    // Hesham's Arabic fan translation (Arabic.java)
+    private void arabicPage() {
+        pageTitle(R.string.opt_arabic);
+        note(a.getString(R.string.arabic_about));
+        if (!a.arabicInstalled()) {
+            submenu(R.string.opt_arabic_import, R.string.opt_arabic_import_hint, "", a::pickArabic);
+            submenu(R.string.arabic_install_folder, R.string.arabic_install_folder_hint, "", a::pickArabicFolder);
+            return;
+        }
+        String status = a.arabicLabel();
+        if (!status.isEmpty()) note(a.getString(R.string.arabic_installed_status, status));
+        toggle(R.string.opt_arabic, R.string.opt_arabic_hint, a.arabicEnabled(), on -> {
+            dismiss();
+            a.setArabic(on);
+        });
+        submenu(R.string.opt_arabic_import_other, R.string.opt_arabic_import_hint, "", a::pickArabic);
+        submenu(R.string.arabic_install_folder, R.string.arabic_install_folder_hint, "", a::pickArabicFolder);
+        submenu(R.string.arabic_remove, 0, "", () -> new GameDialog(getContext()).title(R.string.arabic_remove).message(R.string.arabic_remove_confirm)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.arabic_remove, () -> {
+                    boolean was = a.arabicEnabled();
+                    a.removeArabic();
+                    fill();
+                    if (was) a.askRestartForLanguage(true);
+                }).show());
+    }
+
     // the game itself: its language (the release's languages; applies after a restart) and the menus' language
     // (English or one of the release's: the game's font has only their letters)
     private void game() {
@@ -1449,6 +1476,8 @@ final class OptionsMenu extends Dialog {
         for (int l : langs) if (l != 0) menuLangs.add(l);
         int ru = java.util.Arrays.asList(MainActivity.MENU_LANGUAGES).indexOf("ru");   // Russian (res/values-ru)
         if (ru >= 0 && !menuLangs.contains(ru)) menuLangs.add(ru);
+        int ar = java.util.Arrays.asList(MainActivity.MENU_LANGUAGES).indexOf("ar");   // Arabic (res/values-ar)
+        if (ar >= 0 && !menuLangs.contains(ar)) menuLangs.add(ar);
         String[] menuNames = new String[menuLangs.size()];
         int curMenu = 0;
         for (int i = 0; i < menuNames.length; i++) {
@@ -1457,6 +1486,9 @@ final class OptionsMenu extends Dialog {
         }
         choice(R.string.opt_menu_language, R.string.opt_menu_language_hint, menuNames, curMenu,
                 i -> a.setMenuLanguage(MainActivity.MENU_LANGUAGES[menuLangs.get(i)]));
+        submenu(R.string.opt_arabic, R.string.opt_arabic_hint,
+                a.arabicInstalled() ? a.getString(a.arabicEnabled() ? R.string.opt_on : R.string.opt_off) : a.getString(R.string.arabic_none),
+                () -> openPage(this::arabicPage));
         GameProgress.Result progress = GameProgress.read(GameProgress.labels(a));
         submenu(R.string.opt_progress, R.string.opt_progress_hint, progress != null ? progress.percent() + " %" : "",
                 () -> openPage(this::progressPage));

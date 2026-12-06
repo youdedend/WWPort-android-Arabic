@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <strings.h>
 #include <atomic>
@@ -20,14 +21,82 @@
 
 #include "../mem_writes.h"
 #include "../packs.h"
+#include "../rtl_text.h"
 #include "../runtime.h"
 #include "../savestate.h"
+#include "fs.h"
 #include "os_time.h"
 #include "picto_quest.h"
 #include "mods/mods.h"
 #include "mods/link_masks.h"  // (online co-op)
 #include "online/compat/inc/link_poses.h"
 namespace hlefs { std::atomic<bool> g_block_saves{false}; }  // online co-op's guest (mods/coop_sync.cpp)
+
+namespace arabic {
+
+bool g_enabled = true;
+
+std::string dir() {
+    if (const char* e = getenv("WWHD_ARABIC_DIR"); e && *e) return e;
+    const std::string& s = config::save_dir;
+    size_t slash = s.find_last_of('/');
+    return (slash == std::string::npos ? s : s.substr(0, slash)) + "/arabic";
+}
+
+// the translation's 2D pack, whatever language file name it carries
+static std::string find_pack_in(const std::string& d) {
+    DIR* dp = opendir(d.c_str());
+    if (!dp) return "";
+    std::string found;
+    while (dirent* e = readdir(dp)) {
+        std::string n = e->d_name;
+        if (n.size() > 18 && !strncasecmp(n.c_str(), "permanent_2d_", 13) && !strcasecmp(n.c_str() + n.size() - 5, ".pack")) {
+            found = d + "/" + n;
+            break;
+        }
+    }
+    closedir(dp);
+    return found;
+}
+
+std::string pack() {
+    std::string d = dir();
+    if (std::string p = find_pack_in(d); !p.empty()) return p;
+    return find_pack_in(d + "/content/Common/Pack");
+}
+
+static std::string title_file() {
+    std::string d = dir();
+    struct stat st;
+    std::string t = d + "/Title_00.szs";
+    if (stat(t.c_str(), &st) == 0) return t;
+    t = d + "/content/Common/Package/Title_00.szs";
+    if (stat(t.c_str(), &st) == 0) return t;
+    return "";
+}
+
+int ready() {
+    return (pack().empty() ? 0 : 1) | (title_file().empty() ? 0 : 2);
+}
+
+void set_enabled(bool on) { g_enabled = on; }
+bool enabled() { return g_enabled; }
+
+// the override for a guest path the game reads, or "" for the game dump's own file. The pack the
+// game asks for (its region's and language's name) is answered with the translation's pack, so the
+// setting works whatever the game's language is.
+std::string redirect(const std::string& guest) {
+    if (!g_enabled) return "";
+    size_t slash = guest.find_last_of('/');
+    std::string base = slash == std::string::npos ? guest : guest.substr(slash + 1);
+    if (base.size() > 18 && !strncasecmp(base.c_str(), "permanent_2d_", 13) && !strcasecmp(base.c_str() + base.size() - 5, ".pack"))
+        return pack();
+    if (!strcasecmp(base.c_str(), "Title_00.szs"))
+        return title_file();
+    return "";
+}
+
+}  // namespace arabic
 
 namespace {
 
@@ -106,6 +175,7 @@ std::string content_rel(const std::string& guest) {
 }
 
 std::string host_path(const std::string& guest) {
+    if (std::string o = arabic::redirect(guest); !o.empty()) return o;  // the Arabic translation overlay
     std::string rel = content_rel(guest);
     if (!rel.empty()) {
         std::string f = packs::content_file(rel);
@@ -210,6 +280,13 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
     if (mods::trace_on() && gpath.rfind("/vol/content", 0) == 0)  // seamless-houses: what a scene change loads
         mods::trace("fs open %s%s", gpath.c_str() + 12, f ? "" : " (not found)");
     if (!f) return FS_NOT_FOUND;
+    if (mode.find_first_of("wa+") == std::string::npos) {
+        // the 2D language pack the game opened (its own name, whatever release runs)
+        const size_t slash = gpath.find_last_of('/');
+        const std::string base = slash == std::string::npos ? gpath : gpath.substr(slash + 1);
+        if (base.size() > 18 && !strncasecmp(base.c_str(), "permanent_2d_", 13) && !strcasecmp(base.c_str() + base.size() - 5, ".pack"))
+            rtl_text::language_pack_opened(hp);  // right-to-left text for an Arabic or Hebrew pack
+    }
     // a written file (the saves): group read/write plus read for others, so a sync tool's copy of it stays readable
     // for this app (issue #70; no other app can enter files/ anyway)
     struct stat st;

@@ -347,8 +347,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static final String[] LANGUAGE_NAMES = {"English", "Français", "Deutsch", "Italiano", "Español", "日本語"};
     /** the app's own texts (Menu language): the game's languages (same indexes) and those only the app has (Russian,
      *  res/values-ru); the game never gets one of these */
-    static final String[] MENU_LANGUAGES = {"en", "fr", "de", "it", "es", "ja", "ru"};
-    static final String[] MENU_LANGUAGE_NAMES = {"English", "Français", "Deutsch", "Italiano", "Español", "日本語", "Русский"};
+    static final String[] MENU_LANGUAGES = {"en", "fr", "de", "it", "es", "ja", "ru", "ar"};
+    static final String[] MENU_LANGUAGE_NAMES = {"English", "Français", "Deutsch", "Italiano", "Español", "日本語", "Русский", "العربية"};
 
     /** the release's languages (indexes into LANGUAGES): USA English, French, Spanish; EUR the first
      *  five; JPN Japanese */
@@ -402,6 +402,47 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .message(game ? R.string.language_restart : R.string.menu_language_restart)
                 .button(R.string.gpu_driver_later, null)
                 .button(R.string.res_restart_now, this::restartApp).show();
+    }
+
+    // ---- Arabic fan translation (Hesham's translation, Arabic.java)
+    private static final int PICK_ARABIC_ZIP = 12, PICK_ARABIC_FOLDER = 13;
+
+    File arabicDir() { return Arabic.dir(this); }
+    boolean arabicInstalled() { return Arabic.isInstalled(this); }
+    boolean arabicEnabled() {
+        boolean def = java.util.Locale.getDefault().getLanguage().equals("ar");
+        return prefs.getBoolean("mod_arabic", def) && arabicInstalled();
+    }
+
+    String arabicLabel() {
+        if (!arabicInstalled()) return getString(R.string.arabic_none);
+        return Arabic.hasTitle(this) ? getString(R.string.arabic_installed) : getString(R.string.arabic_partial);
+    }
+
+    void setArabic(boolean on) {
+        prefs.edit().putBoolean("mod_arabic", on).commit();
+        Native.setOption("arabic", on ? 1 : 0);
+        new GameDialog(this).title(R.string.opt_arabic).message(on ? R.string.arabic_on_restart : R.string.arabic_off_restart)
+                .button(R.string.gpu_driver_later, null)
+                .button(R.string.res_restart_now, this::restartApp).show();
+    }
+
+    void removeArabic() {
+        prefs.edit().putBoolean("mod_arabic", false).commit();
+        Native.setOption("arabic", 0);
+        Arabic.remove(this);
+    }
+
+    void pickArabic() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startPicker(i, PICK_ARABIC_ZIP);
+    }
+
+    void pickArabicFolder() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        startPicker(i, PICK_ARABIC_FOLDER);
     }
 
     File baseDir() {
@@ -1043,6 +1084,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         firstStart = !new File(play, "save/user/cking.sav").exists();  // (the game makes its save at this start)
         Achievements.saveDir = new File(play, "save");
+        try {
+            Os.setenv("WWHD_ARABIC_DIR", arabicDir().getAbsolutePath(), true);
+        } catch (ErrnoException ignored) {
+        }
+        Native.setOption("arabic", arabicEnabled() ? 1 : 0);
         Native.start(gameDir(), new File(play, "save").getAbsolutePath(),
                 new File(getNoBackupFilesDir(), "shadercache").getAbsolutePath(), base.getAbsolutePath());
         started = true;
@@ -1799,6 +1845,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("steer_resync", prefs.getInt("steer_resync", 1));
         Native.setOption("tv_aspect", prefs.getInt("tv_aspect", 0));
         Native.setOption("render_aspect", prefs.getInt("render_aspect", 0));
+        Native.setOption("arabic", arabicEnabled() ? 1 : 0);
         Native.setOption("view_zoom", viewZoomNow());
         Native.setOption("dyn_res_min", prefs.getInt("dyn_res_min", 0));
         applyGameOptions();
@@ -5216,6 +5263,34 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 else if (data.getData() != null)
                     uris.add(data.getData());
                 if (!uris.isEmpty()) importPacks(uris);
+            }
+            return;
+        }
+        if (request == PICK_ARABIC_ZIP) {
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                android.net.Uri uri = data.getData();
+                withProgress(R.string.arabic_installing, () -> Arabic.installZip(this, uri), res -> {
+                    if (res != null && res.startsWith("!")) {
+                        new GameDialog(this).title(R.string.opt_arabic_import).message(getString(R.string.arabic_install_failed, res.substring(1)))
+                                .button(R.string.opt_ok, null).show();
+                        return;
+                    }
+                    setArabic(true);
+                });
+            }
+            return;
+        }
+        if (request == PICK_ARABIC_FOLDER) {
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                android.net.Uri tree = data.getData();
+                withProgress(R.string.arabic_installing, () -> Arabic.installFolder(this, tree), res -> {
+                    if (res != null && res.startsWith("!")) {
+                        new GameDialog(this).title(R.string.opt_arabic_import).message(getString(R.string.arabic_install_failed, res.substring(1)))
+                                .button(R.string.opt_ok, null).show();
+                        return;
+                    }
+                    setArabic(true);
+                });
             }
             return;
         }

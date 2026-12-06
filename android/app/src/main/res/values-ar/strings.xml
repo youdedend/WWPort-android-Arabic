@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- General Options -->
+    <string name="opt_on">مفعل</string>
+    <string name="opt_off">معطل</string>
+    <string name="opt_ok">حسناً</string>
+    <string name="opt_cancel">إلغاء</string>
+    <string name="opt_game">اللعبة</string>
+    <string name="opt_graphics">الرسوميات</string>
+    <string name="opt_controls">التحكم</string>
+    <string name="opt_saves">الحفظ</string>
+    <string name="opt_mods">المودات</string>
+
+    <!-- Language -->
+    <string name="opt_language">لغة اللعبة</string>
+    <string name="opt_language_hint">لغة اللعبة الأصلية؛ يتم التطبيق بعد إعادة التشغيل</string>
+    <string name="language_restart">تعمل اللعبة باللغة الجديدة بعد إعادة التشغيل.</string>
+    <string name="opt_menu_language">لغة القوائم</string>
+    <string name="opt_menu_language_hint">لغة قوائم وإشعارات التطبيق؛ يتم التطبيق بعد إعادة التشغيل</string>
+    <string name="menu_language_restart">تظهر قوائم التطبيق باللغة الجديدة بعد إعادة التشغيل.</string>
+    <string name="language_arabic">العربية (ترجمة هشام)</string>
+
+    <!-- Arabic Translation (Hesham) -->
+    <string name="opt_arabic">ترجمة هشام (العربية)</string>
+    <string name="opt_arabic_hint">تعريب كامل للنصوص والشعار بواسطة هشام (arabichesham.com) مع دعم الكتابة من اليمين لليسار</string>
+    <string name="opt_arabic_import">استيراد ملفات الترجمة (.zip)…</string>
+    <string name="opt_arabic_import_other">استيراد حزمة ترجمة أخرى (.zip)…</string>
+    <string name="opt_arabic_import_hint">اختر ملف .zip المحمّل من موقع تعريبات هشام (arabichesham.com)</string>
+    <string name="arabic_install_folder">استيراد من مجلد…</string>
+    <string name="arabic_install_folder_hint">اختر مجلداً يحتوي على ملفات التعريب</string>
+    <string name="arabic_about">ترجمة اللعبة إلى اللغة العربية بواسطة الأخ هشام (Arabic Hesham). يدعم هذا الإصدار قراءة وتنسيق النصوص العربية تلقائياً من اليمين إلى اليسار (RTL) بالإضافة إلى شعار البداية المعرب.</string>
+    <string name="arabic_restart">ستعمل اللعبة باللغة العربية بعد إعادة التشغيل.</string>
+    <string name="arabic_on_restart">تم تفعيل التعريب العربي. ستعمل اللعبة به بعد إعادة التشغيل.</string>
+    <string name="arabic_off_restart">تم تعطيل التعريب. ستعود اللعبة للغتها الأصلية بعد إعادة التشغيل.</string>
+    <string name="arabic_none">غير مُثبت</string>
+    <string name="arabic_partial">ملفات جزئية (نصوص اللعبة فقط)</string>
+    <string name="arabic_installed">مُثبت بالكامل (النصوص وشعار البداية)</string>
+    <string name="arabic_installed_status">حالة التعريب: %1$s</string>
+    <string name="arabic_installing">جارٍ تثبيت ملفات التعريب العربي…</string>
+    <string name="arabic_install_failed">فشل تثبيت ملفات التعريب: %1$s</string>
+    <string name="arabic_not_package">لم يتم العثور على حزمة ترجمة صالحة (ملف .zip يحتوي على permanent_2d_*.pack)</string>
+    <string name="arabic_both">نصوص اللعبة وشعار البداية المعرب</string>
+    <string name="arabic_text_only">نصوص اللعبة (الأرشيف لا يحتوي على شعار البداية)</string>
+    <string name="arabic_installed_restart">تم تثبيت %1$s بنجاح.\nسيبدأ استخدام التعريب بعد إعادة التشغيل.</string>
+    <string name="arabic_remove">إزالة ملفات التعريب</string>
+    <string name="arabic_remove_confirm">هل أنت متأكد من حذف ملفات التعريب العربي المثبتة؟</string>
+
+    <!-- Content Packs -->
+    <string name="opt_packs">حزم المحتوى (مودات Cemu)</string>
+    <string name="opt_packs_hint">حزم رسومية تستبدل ملفات اللعبة: مجسمات، أشكال، نصوص</string>
+
+    <!-- Cheats & Mods -->
+    <string name="opt_cheats">الغش والمساعدات</string>
+    <string name="opt_cheats_hint">تعديل ملف الحفظ: أدوات، قلوب كاملة، طاقة سحرية غير محدودة</string>
+    <string name="opt_mod_direct_camera">تحكم حر بالكاميرا</string>
+    <string name="opt_mod_direct_camera_hint">تحريك الكاميرا بحرية بواسطة العصا اليمنى</string>
+    <string name="opt_mod_climb">التسلق المحسن</string>
+    <string name="opt_mod_climb_hint">تسلق الأسطح العمودية بحرية</string>
+    <string name="opt_mod_quick_doors">أبواب سريعة</string>
+    <string name="opt_mod_speed_hint">تسريع الرسوم المتحركة عند فتح الأبواب والعبور</string>
+    <string name="opt_mod_fast_scenes">مشاهد سريعة</string>
+    <string name="opt_mod_ff_cutscenes">تسريع المشاهد السينمائية</string>
+    <string name="opt_mod_ff_dialogues">تسريع الحوارات</string>
+
+    <!-- Graphics -->
+    <string name="opt_resolution">دقة العرض</string>
+
+    <!-- Restart Dialogs -->
+    <string name="gpu_driver_later">لاحقاً</string>
+    <string name="res_restart_now">إعادة التشغيل الآن</string>
+</resources>

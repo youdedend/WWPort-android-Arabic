@@ -1,0 +1,160 @@
+# Builds the 64-bit (arm64-v8a) release APK in GitHub Actions with on-device recompilation
+# (-PwwhdDeviceRecomp -PwwhdPublicRelease=true) and publishes it to GitHub Releases.
+name: Build APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      versionName:
+        description: 'Version name (default: 0.9.9f-arabic)'
+        default: '0.9.9f-arabic'
+      versionCode:
+        description: 'Version code (default: 26)'
+        default: '26'
+      releaseTag:
+        description: 'GitHub Release tag (default: v0.9.9f-arabic)'
+        default: 'v0.9.9f-arabic'
+  push:
+    branches: [v0.9.9f-arabic, main, master]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    env:
+      VERSION_NAME: ${{ inputs.versionName || '0.9.9f-arabic' }}
+      VERSION_CODE: ${{ inputs.versionCode || '26' }}
+      RELEASE_TAG: ${{ inputs.releaseTag || 'v0.9.9f-arabic' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install SDK packages
+        run: sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Host build tools (LLVM script, glslang)
+        run: sudo apt-get update && sudo apt-get install -y ninja-build bison flex
+
+      - name: LLVM install cache
+        id: llvm-cache
+        uses: actions/cache@v4
+        with:
+          path: build/llvm/install
+          key: llvm-install-20.1.8-ndk27.2.12479018-${{ hashFiles('tools/android/build-llvm.sh') }}
+          restore-keys: |
+            llvm-install-20.1.8-ndk27.2.12479018-
+
+      - name: Build LLVM for Android
+        if: steps.llvm-cache.outputs.cache-hit != 'true'
+        run: |
+          if [ ! -f build/llvm/install/lib/cmake/llvm/LLVMConfig.cmake ]; then
+            export ANDROID_NDK="$ANDROID_HOME/ndk/27.2.12479018"
+            bash tools/android/build-llvm.sh
+            rm -rf build/llvm/host build/llvm/android build/llvm/src
+          fi
+
+      - name: Save LLVM install cache
+        if: steps.llvm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: build/llvm/install
+          key: llvm-install-20.1.8-ndk27.2.12479018-${{ hashFiles('tools/android/build-llvm.sh') }}
+
+      - name: Configure signing key
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/ci-release.keystore
+            printf "storeFile=ci-release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n" \
+              "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" > android/keystore.properties
+          else
+            echo "Generating signing key for release APK..."
+            keytool -genkeypair -v -keystore android/app/ci-release.jks -alias wwhd -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass wwhdandroid -keypass wwhdandroid -dname "CN=WWHD, OU=Android, O=WWhd, L=Tripoli, S=Tripoli, C=LY"
+            printf "storeFile=ci-release.jks\nstorePassword=wwhdandroid\nkeyAlias=wwhd\nkeyPassword=wwhdandroid\n" > android/keystore.properties
+          fi
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Build 64-bit (arm64-v8a) release APK
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          set -o pipefail
+          ./gradlew :app:assembleRelease \
+            -PwwhdDeviceRecomp \
+            -PwwhdPublicRelease=true \
+            -PwwhdVersionName="$VERSION_NAME" \
+            -PwwhdVersionCode="$VERSION_CODE" \
+            --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
+
+      - name: Show build summary
+        if: always()
+        run: |
+          echo "## Build Log Tail" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 80 /tmp/build.log >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Locate APK
+        if: always()
+        run: find android/app/build/outputs/apk -name "*.apk" -ls || true
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-failure-log
+          path: /tmp/build.log
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wwhd-${{ env.VERSION_NAME }}-arm64-apk
+          path: android/app/build/outputs/apk/release/*.apk
+
+      - name: Upload native library (crash symbolication)
+        uses: actions/upload-artifact@v4
+        with:
+          name: wwhd-${{ env.VERSION_NAME }}-libwwhd.so
+          path: android/app/build/intermediates/cxx/Release/*/obj/arm64-v8a/libwwhd.so
+          if-no-files-found: warn
+
+      - name: Publish APK to GitHub Release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          apk_file=$(find android/app/build/outputs/apk/release -name "*.apk" 2>/dev/null | head -n 1)
+          if [ -z "$apk_file" ] || [ ! -f "$apk_file" ]; then
+            echo "::error::No release APK found in android/app/build/outputs/apk/release"
+            exit 1
+          fi
+          asset_name="WindWakerHD-Android-${VERSION_NAME}-arm64.apk"
+          cp "$apk_file" "$asset_name"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Uploading $asset_name to existing release $RELEASE_TAG..."
+            gh release upload "$RELEASE_TAG" "$asset_name" --clobber
+          else
+            echo "Creating release $RELEASE_TAG with $asset_name..."
+            gh release create "$RELEASE_TAG" "$asset_name" \
+              --title "v0.9.9f Android + Arabic (arm64-v8a)" \
+              --notes "Based on upstream ZeldaWWHDRecompAndroid v0.9.9f with Arabic RTL text engine, Arabic translation manager (Hesham's translation .zip/folder import), and Arabic UI strings."
+          fi

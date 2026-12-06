@@ -26,6 +26,7 @@
 #include "ui_icons.h"
 #include "warp_catalog.h"
 #include "../gx2/gx2.h"
+#include "../hle/fs.h"
 #include "../input.h"
 #include "../interp.h"
 #include "../mods/climb.h"
@@ -1134,6 +1135,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
         gx2::set_clock_rate(value > 1 ? value : 1.0);
         gfx::set_fast_forward(value > 1);
     }
+    else if (n == "arabic") arabic::set_enabled(value != 0);
 }
 
 // a mod pack for the menu (packs.h)
@@ -1222,6 +1224,8 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "cheat_moon_anims") return mods::infinite(mods::kMoonAllAnims);
     if (n == "cheat_moon_rise") return mods::moon_jump_rise();
     if (n == "cheat_moon_fly") return mods::moon_jump_fly();
+    if (n == "arabic") return arabic::enabled();
+    if (n == "arabic_ready") return arabic::ready();
     return 0;
 }
 
